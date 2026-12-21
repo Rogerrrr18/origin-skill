@@ -246,16 +246,89 @@ def main(plan, out):
         ("hi.png", int(plan.get("pixels", 4200))),
     ]:
         check(g.save_fig(str(out / ("Result." + ext)), width=width), "Export failed")
-    print(name, "verified", report.get("same_recorded_style"))
+    if src and not series:
+        from PIL import Image, ImageChops
+
+        with Image.open(out / "reference.png") as a, Image.open(
+            out / "Result.png"
+        ) as b:
+            report["same_size"] = a.size == b.size
+            report["same_rgb"] = (
+                a.size == b.size
+                and ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox()
+                is None
+            )
+        (out / "audit.json").write_text(json.dumps(report, indent=2), "utf8")
+    if plan.get("require_exact"):
+        check(
+            report.get("same_recorded_style") and report.get("same_rgb"),
+            "Reference mismatch or incompatible exact mode. See audit.json",
+        )
+    print(name, "verified", report.get("same_recorded_style"), report.get("same_rgb"))
+
+
+def write_back(plan, out):
+    """Opt-in only. Keep the backup beside the original and refuse stale inputs."""
+    import os, hashlib, tempfile, uuid
+
+    def digest(f):
+        with f.open("rb") as stream:
+            h = hashlib.sha256()
+            for block in iter(lambda: stream.read(1048576), b""):
+                h.update(block)
+            return h.digest()
+
+    target = Path(plan["project"]).resolve(strict=True)
+    check(target.suffix.lower() == ".opju", "Write-back only supports OPJU")
+    source = out / "input.opju"
+    result = out / "Result.opju"
+    check(not plan.get("inspect") and result.is_file(), "No validated project")
+    initial = digest(source)
+    check(digest(target) == initial, "Target changed during rendering")
+    backup = target.with_name(
+        target.stem + ".backup-" + uuid.uuid4().hex[:10] + ".opju"
+    )
+    with target.open("rb") as src, backup.open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+    check(digest(backup) == initial, "Backup mismatch")
+    print("Backup:", backup)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as f:
+        stage = Path(f.name)
+    try:
+        shutil.copyfile(result, stage)
+        check(digest(stage) == digest(result), "Staging mismatch")
+        check(digest(target) == initial, "Target was modified")
+        os.replace(stage, target)
+        check(digest(target) == digest(result), "Write-back mismatch")
+    finally:
+        stage.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
-    plan = json.loads(Path(sys.argv[1]).read_text("utf-8-sig"))
+    import argparse
+
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("plan", type=Path)
+    cli.add_argument("output", type=Path)
+    cli.add_argument(
+        "--write-back",
+        action="store_true",
+        help="Replace the specified closed OPJU after backup and verification",
+    )
+    args = cli.parse_args()
+    plan = json.loads(args.plan.read_text("utf-8-sig"))
+    if plan.get("require_exact"):
+        check(
+            plan.get("graph") and not plan.get("series") and not plan.get("inspect"),
+            "Exact mode requires unchanged reference data",
+        )
     if op.get_lt_str("%X") or op.get_lt_str("%G").upper() not in ("UNTITLED", ""):
         op.detach()
         raise RuntimeError("Expected independent Origin instance")
     try:
         op.set_show(False)
-        main(plan, Path(sys.argv[2]).resolve())
+        main(plan, args.output.resolve())
     finally:
         op.exit()
+    if args.write_back:
+        write_back(plan, args.output.resolve())

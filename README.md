@@ -26,3 +26,21 @@ python -m pip install originpro numpy scipy pillow
 - 原生复制可以保留对象和数据链接。截图只能估计可见样式，绝对尺寸需要已知尺寸或比例尺。不同字体和 Origin 版本可能导致渲染差异。TPR 预设的参数仅适用于相符的采样条件。
 
 在 Windows 与 OriginPro 2024 上测试。代码按 [MIT](LICENSE) 发布。OriginPro 及其他依赖需单独获取。
+
+## 用合成数据验证
+
+在仓库根目录依次运行，输出目录须尚未存在。每一步都在新工程或副本上运行。
+
+```powershell
+python scripts/replicate.py examples/markers.json sample
+python scripts/replicate.py examples/duplicate.json duplicate
+python scripts/replicate.py examples/rebind.json changed
+```
+
+第一步生成带圆点、三角形和垂直虚线的示例。第二步启用 `require_exact`，保存并重开后检查记录的样式和 1600 像素宽的 RGB 渲染。打开 `duplicate/audit.json` 查看 `same_recorded_style`、`same_size` 和 `same_rgb`。测试只覆盖当前设备、字体和导出分辨率。
+
+第三步换绑第一条曲线，其三个 Y 值应为 4、1、4。对照 `changed/reference.png` 与 `changed/Result.png` 检查标记和线条。换绑会保留其他曲线的原数据链接，已有辅助线仍在原位置。
+
+### 写回已有工程
+
+默认只保存副本。确认目标工程已保存并关闭、检查预览后，可在新的输出目录运行相同计划并追加 `--write-back`。仅支持已有的 OPJU。脚本在原文件旁保留带随机后缀的备份，校验内容后替换原文件。操作期间请避免并发编辑。工程副本、备份、审计报告和图片均可能包含原始数据，请勿把实验输出提交到公共仓库。

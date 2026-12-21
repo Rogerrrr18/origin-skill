@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+node_modules/
+*.opj
+*.opju
+*.xlsx
+*.sat
+*.inspect.ndjson
+/sample/
+/duplicate/
+/changed/
+
