@@ -1,0 +1,4 @@
+interface:
+  display_name: "origin skill"
+  short_description: "按参考图在 Origin 工程中复刻尺寸、配色、线型和标记，保留可编辑数据"
+  default_prompt: "使用 $origin-skill，参照示例在这个 Origin 工程中新增图页，替换为我的数据，核对格式后导出。"
