@@ -1,0 +1,21 @@
+{
+  "project": "sample/Result.opju",
+  "graph": "Markers",
+  "name": "Rebound",
+  "series": [
+    {
+      "plot": 1,
+      "name": "C",
+      "x": [
+        1,
+        2,
+        3
+      ],
+      "y": [
+        4,
+        1,
+        4
+      ]
+    }
+  ]
+}
